@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Gime · Asistente</title>
+<meta name="theme-color" content="#e6c3c6">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#e6c3c6;--sf:#f6e7e8;--tx:#3d2429;--mu:#86565d;--ln:#d2a9ae;--ac:#a8575f;--on:#fff;color-scheme:light}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--bg);color:var(--tx);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;max-width:640px;margin:0 auto;padding:14px 14px 90px}
+h1{font:italic 600 28px Georgia,"Times New Roman",serif;margin:0}.av{width:56px;height:56px;border-radius:50%;overflow:hidden;flex:none;border:2px solid var(--ac);background:var(--sf)}.av svg{display:block;width:100%;height:100%}.av.s{width:34px;height:34px;border-width:1px}
+.row{display:flex;gap:8px;align-items:flex-end;align-self:flex-start;max-width:94%}.row .m{max-width:none}
+.sub{color:var(--mu);font-size:13px;text-transform:capitalize}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+button{font:inherit;cursor:pointer;border:1px solid var(--ln);background:var(--sf);color:var(--tx);border-radius:12px;padding:8px 12px}
+button.p{background:var(--ac);color:var(--on);border-color:var(--ac)}
+.tabs{display:flex;gap:6px;margin-bottom:12px}.tabs button{flex:1}.tabs .on{background:var(--ac);color:var(--on);border-color:var(--ac)}
+#vz{flex:none;width:52px}
+.add{display:flex;gap:6px;margin-bottom:10px}
+input{flex:1;min-width:0;font:inherit;padding:10px 12px;border-radius:12px;border:1px solid var(--ln);background:var(--sf);color:var(--tx)}
+#mic.rec{background:#d6453d;color:#fff;border-color:#d6453d}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px;margin-bottom:6px}
+.chip{white-space:nowrap;font-size:13px;padding:5px 10px;border-radius:999px}.chip.on{background:var(--tx);color:var(--bg);border-color:var(--tx)}
+.cat{margin:14px 0 6px;font-weight:600;font-size:14px;display:flex;align-items:center;gap:7px}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block}
+.task{display:flex;gap:10px;align-items:flex-start;background:var(--sf);border:1px solid var(--ln);border-radius:12px;padding:10px 12px;margin-bottom:6px}
+.task.done .t{text-decoration:line-through;color:var(--mu)}
+.task input[type=checkbox]{flex:none;width:20px;height:20px;margin-top:2px}
+.t{flex:1}.w{font-size:12px;color:var(--mu)}.x{border:0;background:none;color:var(--mu);padding:0 4px}
+.empty,.note{color:var(--mu);font-size:14px;text-align:center;margin:20px 0}
+.note{font-size:12px;margin:10px 0;text-align:left}
+#alarm{display:none;position:sticky;top:6px;z-index:5;background:var(--ac);color:var(--on);border-radius:14px;padding:12px;margin-bottom:10px}
+#alarm button{margin:8px 6px 0 0}
+#chat{display:none}.msgs{display:flex;flex-direction:column;gap:8px;margin-bottom:10px;min-height:120px}
+.m{padding:9px 12px;border-radius:14px;max-width:88%;white-space:pre-wrap}
+.m.u{align-self:flex-end;background:var(--ac);color:var(--on)}.m.a{align-self:flex-start;background:var(--sf);border:1px solid var(--ln)}
+.quick{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}.quick button{font-size:13px;padding:5px 10px;border-radius:999px}
+</style></head><body>
+<div class="top"><div style="display:flex;gap:10px;align-items:center"><span class="av" id="hav"></span><div><h1>Gime</h1><div class="sub" id="date"></div></div></div><button id="en">🔔 Activar alarmas</button></div>
+<div id="alarm"></div>
+<div class="tabs"><button id="tT" class="on">Tareas</button><button id="tC">Conversar</button><button id="vz" title="Voz de Gime">🔊</button></div>
+
+<div id="tasks">
+  <div class="add"><input id="in" placeholder="Dime algo: «mañana a las 10 compro ingredientes»" autocomplete="off"><button id="mic" title="Hablar">🎤</button><button class="p" id="go">＋</button></div>
+  <div class="chips" id="chips"></div>
+  <div id="list"></div>
+  <div class="note" id="stat"></div>
+  <div class="note"><span data-newkey style="text-decoration:underline;cursor:pointer">🔑 Cambiar clave de Gemini</span></div>
+</div>
+
+<div id="chat">
+  <div class="quick"><button data-q="Organiza mi día de hoy según mis tareas pendientes, por prioridad y categoría, con horarios sugeridos.">📅 Organizar mi día</button><button data-q="¿Qué debería hacer primero ahora mismo y por qué?">🎯 ¿Qué hago primero?</button></div>
+  <div class="msgs" id="msgs"></div>
+  <div class="add"><input id="cin" placeholder="Escríbele a Gime…" autocomplete="off"><button id="cmic">🎤</button><button class="p" id="csend">Enviar</button></div>
+</div>
+
+<script>
+const CATS=[["Trabajo / Agencia","#5b4bc4"],["Trading","#2e9e6b"],["Clientas y reportes","#c0508a"],["Negocios (VitalSun, Vital Green)","#e0913a"],["Personal","#3b87d6"],["Salud y bienestar","#d6453d"],["Hogar","#8a7a5c"],["Ideas","#9a6ad6"]];
+const $=s=>document.querySelector(s);
+const AV='<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><rect width="100" height="100" fill="#f6e7e8"/><circle cx="50" cy="17" r="10" fill="#5a3a35"/><circle cx="60" cy="13" r="4.5" fill="#e8929a"/><circle cx="60" cy="13" r="1.7" fill="#fff3d6"/><ellipse cx="50" cy="47" rx="26" ry="29" fill="#5a3a35"/><path d="M10 100Q13 72 50 70Q87 72 90 100Z" fill="#a8575f"/><rect x="43" y="58" width="14" height="16" rx="6" fill="#efc3a8"/><ellipse cx="50" cy="46" rx="19" ry="21" fill="#f5d2bb"/><path d="M30 44Q31 22 50 22Q69 22 70 44Q60 30 50 32Q40 30 30 44Z" fill="#5a3a35"/><ellipse cx="42" cy="48" rx="2.2" ry="2.9" fill="#3d2429"/><ellipse cx="58" cy="48" rx="2.2" ry="2.9" fill="#3d2429"/><circle cx="37" cy="55" r="4" fill="#e8929a" opacity=".55"/><circle cx="63" cy="55" r="4" fill="#e8929a" opacity=".55"/><path d="M43 59Q50 65 57 59" stroke="#a8575f" stroke-width="2" fill="none" stroke-linecap="round"/></svg>';
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+let tasks=[],filter="Todas",SAMPLE=null,DICT=null,audio=null,history=[];
+try{tasks=JSON.parse(localStorage.getItem("gime_tasks")||"[]")}catch(e){tasks=[]}
+const save=()=>{try{localStorage.setItem("gime_tasks",JSON.stringify(tasks))}catch(e){}};
+$("#date").textContent=new Date().toLocaleDateString("es",{weekday:"long",day:"numeric",month:"long"});
+
+const pad=n=>String(n).padStart(2,"0");
+const iso=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+const col=c=>(CATS.find(x=>x[0]===c)||[0,"#999"])[1];
+
+function fallback(text){
+  let when=null,m=text.match(/a las (\d{1,2})(?::(\d{2}))?/i);
+  if(m){const d=new Date();d.setHours(+m[1],+(m[2]||0),0,0);
+    if(/mañana/i.test(text)||d<new Date())d.setDate(d.getDate()+1);when=iso(d)}
+  else if(/mañana/i.test(text)){const d=new Date();d.setDate(d.getDate()+1);d.setHours(9,0,0,0);when=iso(d)}
+  const k=[[/trading|bot|indicador|ea\b|operar/i,"Trading"],[/agencia|app|c[oó]digo|web|programar/i,"Trabajo / Agencia"],[/reporte|clienta|cliente|sendero/i,"Clientas y reportes"],[/vitalsun|vital sun|galletit|vital green|jugos|ingredientes/i,"Negocios (VitalSun, Vital Green)"],[/m[eé]dic|ejercicio|dormir|salud|agua/i,"Salud y bienestar"],[/casa|limpiar|cocina|compras/i,"Hogar"],[/idea/i,"Ideas"]];
+  const hit=k.find(x=>x[0].test(text));
+  return {title:text.replace(/^(an[oó]tame|agenda(me)?|recu[eé]rdame)\s*/i,""),category:hit?hit[1]:"Personal",when};
+}
+
+async function addTask(text){
+  text=text.trim();if(!text)return;
+  $("#in").value="";$("#stat").textContent="Anotando…";
+  let r=null;
+  if(SAMPLE){
+    try{
+      r=await SAMPLE.json(`Hoy es ${new Date().toString()}. Convierte esta frase hablada en una tarea. Responde SOLO JSON: {"title":"título corto","category":"una de: ${CATS.map(c=>c[0]).join(" | ")}","when":"YYYY-MM-DDTHH:MM hora local o null si no hay hora/fecha"}. Frase: ${text}`);
+      if(!r||!r.title||!CATS.some(c=>c[0]===r.category))r=null;
+    }catch(e){r=null}
+  }
+  if(!r)r=fallback(text);
+  tasks.unshift({id:Date.now(),title:r.title,cat:r.category,when:r.when&&r.when!=="null"?r.when:null,done:false,fired:false});
+  save();render();
+  $("#stat").textContent="Anotado ✓ ¿Necesitas algo más?";
+}
+
+function render(){
+  const counts={};tasks.filter(t=>!t.done).forEach(t=>counts[t.cat]=(counts[t.cat]||0)+1);
+  $("#chips").innerHTML=["Todas",...CATS.map(c=>c[0])].filter(c=>c==="Todas"||counts[c]||filter===c).map(c=>`<button class="chip ${c===filter?"on":""}" data-c="${esc(c)}">${esc(c)}${c==="Todas"?"":" "+(counts[c]||0)}</button>`).join("");
+  const vis=tasks.filter(t=>filter==="Todas"||t.cat===filter);
+  if(!vis.length){$("#list").innerHTML='<div class="empty">Sin tareas aquí. Háblame o escribe algo arriba.</div>';return}
+  let h="";
+  CATS.forEach(([c,color])=>{
+    const g=vis.filter(t=>t.cat===c).sort((a,b)=>(a.done-b.done)||((a.when||"9")<(b.when||"9")?-1:1));
+    if(!g.length)return;
+    h+=`<div class="cat"><span class="dot" style="background:${color}"></span>${esc(c)}</div>`;
+    g.forEach(t=>{h+=`<div class="task ${t.done?"done":""}"><input type="checkbox" data-d="${t.id}" ${t.done?"checked":""}><div class="t">${esc(t.title)}${t.when?`<div class="w">⏰ ${new Date(t.when).toLocaleString("es",{weekday:"short",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}</div>`:""}</div><button class="x" data-x="${t.id}">✕</button></div>`});
+  });
+  $("#list").innerHTML=h;
+}
+
+document.addEventListener("click",e=>{
+  const c=e.target.closest("[data-c]");if(c){filter=c.dataset.c;render()}
+  const x=e.target.closest("[data-x]");if(x){tasks=tasks.filter(t=>t.id!=x.dataset.x);save();render()}
+  const q=e.target.closest("[data-q]");if(q){sendChat(q.dataset.q)}
+  if(e.target.closest("[data-newkey]")){try{localStorage.removeItem(KEY_N)}catch(x){}asked=false;try{getKey(true)}catch(x){}$("#stat").textContent="Clave actualizada. Ahora háblame."}
+  if(e.target.closest("[data-key]")){asked=false;try{getKey(true)}catch(x){}$("#stat").textContent="Clave guardada. Ahora háblame."}
+});
+document.addEventListener("change",e=>{const d=e.target.dataset.d;if(d){const t=tasks.find(t=>t.id==d);t.done=e.target.checked;save();render()}});
+$("#go").onclick=()=>hablar($("#in").value);
+$("#in").onkeydown=e=>{if(e.key==="Enter")hablar($("#in").value)};
+
+/* Voz (reconocimiento de Chrome) */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let rec=null;
+function mic(btn,onText){
+  if(!SR){alert("Este navegador no soporta dictado por voz. Abre el archivo en Chrome o usa el micrófono del teclado.");return}
+  if(rec){rec.stop();return}
+  rec=new SR();rec.lang="es-ES";rec.interimResults=false;
+  rec.onstart=()=>btn.classList.add("rec");
+  rec.onresult=e=>onText(e.results[0][0].transcript);
+  rec.onerror=e=>{if(e.error==="no-speech")alert("No te escuché. Toca 🎤 y habla de nuevo.");else if(e.error!=="aborted")alert("La voz falló (error: "+e.error+"). Si abriste el archivo desde el celular, Chrome puede bloquearla: súbelo a Netlify o usa el micrófono del teclado.")};
+  rec.onend=()=>{btn.classList.remove("rec");rec=null};
+  rec.start();
+}
+/* IA con Gemini (clave gratuita guardada solo en este navegador) */
+const KEY_N="gime_gemini_key";let asked=false;
+function getKey(ask){let k="";try{k=localStorage.getItem(KEY_N)||""}catch(e){}
+  if(!k&&ask&&!asked){asked=true;k=prompt("Pega tu clave gratuita de Gemini (aistudio.google.com/apikey). Se guarda solo en este navegador.")||"";if(k)try{localStorage.setItem(KEY_N,k.trim())}catch(e){}}
+  return k.trim()}
+const MODELS=["gemini-flash-lite-latest","gemini-flash-latest"];
+async function gem(contents,ask){
+  const k=getKey(ask);if(!k)throw new Error("sin clave");
+  let last=null;
+  for(const m of MODELS){
+    const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),15000);
+    try{
+      const r=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+m+":generateContent",{method:"POST",signal:ac.signal,headers:{"Content-Type":"application/json","x-goog-api-key":k},body:JSON.stringify({contents})});
+      if(!r.ok){let msg="";try{msg=(await r.json()).error.message}catch(e){}
+        if(/API key/i.test(msg)){try{localStorage.removeItem(KEY_N)}catch(e){}asked=false;const f=new Error("tu clave no es válida; escribe otra vez para pegarla de nuevo");f.fatal=true;throw f}
+        last=new Error(m+" → "+r.status+": "+msg.slice(0,140));continue}
+      const j=await r.json();
+      const p=(((j.candidates||[])[0]||{}).content||{}).parts;
+      if(!p){last=new Error("Gemini no devolvió respuesta");continue}
+      return p.map(x=>x.text||"").join("");
+    }catch(e){if(e.fatal)throw e;last=e.name==="AbortError"?new Error("tardó demasiado ("+m+"), revisa tu conexión"):e}
+    finally{clearTimeout(tm)}
+  }
+  throw last;
+}
+SAMPLE=async(msgs,o)=>{const t=await gem(msgs.map(m=>({role:m.role==="assistant"?"model":"user",parts:[{text:m.content}]})),true);if(o&&o.onText)o.onText({text:t});return{text:t}};
+SAMPLE.json=async p=>{const t=await gem([{role:"user",parts:[{text:p}]}],false);return JSON.parse(t.replace(/```json|```/g,"").trim())};
+$("#mic").onclick=()=>mic($("#mic"),t=>hablar(t));
+$("#cmic").onclick=()=>mic($("#cmic"),t=>sendChat(t));
+
+/* Alarmas (mientras la página está abierta) */
+function beep(){
+  try{if(!audio)audio=new (window.AudioContext||window.webkitAudioContext)();
+    [0,.35,.7].forEach(t=>{const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=880;g.gain.value=.15;o.connect(g);g.connect(audio.destination);o.start(audio.currentTime+t);o.stop(audio.currentTime+t+.2)})}catch(e){}
+}
+$("#en").onclick=async()=>{
+  beep();
+  try{if("Notification" in window)await Notification.requestPermission()}catch(e){}
+  $("#en").textContent="🔔 Alarmas activas";
+};
+function ring(t){
+  beep();speak("Recordatorio: "+t.title);try{if(navigator.vibrate)navigator.vibrate([300,150,300])}catch(e){}
+  try{if("Notification" in window&&Notification.permission==="granted")new Notification("Gime: "+t.title)}catch(e){}
+  const a=$("#alarm");a.style.display="block";
+  a.innerHTML=`<b>⏰ ${esc(t.title)}</b><br><button data-ok="${t.id}">Listo</button><button data-sn="${t.id}">Posponer 10 min</button>`;
+}
+$("#alarm").onclick=e=>{
+  const ok=e.target.dataset.ok,sn=e.target.dataset.sn;
+  if(ok){tasks.find(t=>t.id==ok).done=true}
+  if(sn){const t=tasks.find(t=>t.id==sn);t.when=iso(new Date(Date.now()+600000));t.fired=false}
+  if(ok||sn){$("#alarm").style.display="none";save();render()}
+};
+setInterval(()=>{
+  const now=iso(new Date());
+  const t=tasks.find(t=>!t.done&&!t.fired&&t.when&&t.when<=now);
+  if(t){t.fired=true;save();ring(t)}
+},10000);
+
+/* Chat */
+function bubble(cls,txt){const d=document.createElement("div");d.className="m "+cls;d.textContent=txt;let w=d;
+  if(cls==="a"){w=document.createElement("div");w.className="row";const v=document.createElement("span");v.className="av s";v.innerHTML=AV;w.append(v,d)}
+  $("#msgs").appendChild(w);w.scrollIntoView({block:"end"});return d}
+let voiceOn=true;
+function speak(t){
+  if(!voiceOn||!window.speechSynthesis)return;
+  try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(String(t).replace(/[*_#`]/g,""));u.lang="es-ES";
+    const vs=speechSynthesis.getVoices().filter(v=>/^es/i.test(v.lang));
+    const v=vs.find(v=>/female|mujer|paulina|helena|monica|sabina|google/i.test(v.name))||vs[0];
+    if(v){u.voice=v;u.lang=v.lang}u.pitch=1.1;speechSynthesis.speak(u)}catch(e){}
+}
+async function hablar(text){
+  text=text.trim();if(!text)return;
+  $("#in").value="";
+  let k="";try{k=getKey(true)}catch(e){}
+  if(!k){await addTask(text);$("#stat").innerHTML='Gime necesita tu clave de Gemini para hablar y conversar. <b data-key style="text-decoration:underline;cursor:pointer">Toca aquí para ponerla</b>';return}
+  bubble("u",text);history.push({role:"user",content:text});
+  const b=bubble("a","…");$("#stat").textContent="Gime está pensando…";
+  const pend=tasks.filter(t=>!t.done).map(t=>`- [${t.cat}] ${t.title}${t.when?" (para "+t.when+")":""}`).join("\n")||"(sin tareas pendientes)";
+  const ctx=`Eres Gime, la asistente personal de Lizzie: cálida, cercana y práctica. Hablas en español, como en una charla hablada: respuestas cortas (máx. 4 frases), sin emojis, sin listas ni símbolos. Ahora es ${new Date().toString()}.\nTareas pendientes:\n${pend}\nCategorías: ${CATS.map(c=>c[0]).join(" | ")}.\nSi Lizzie te pide anotar, agendar o recordar algo, o menciona algo que tiene que hacer, crea la tarea. Si solo conversa, pide consejo u organizar su día, no crees tarea. Responde SOLO JSON: {"tarea":null o {"title":"título corto","category":"una de las categorías","when":"YYYY-MM-DDTHH:MM hora local o null"},"respuesta":"lo que le dices"}.\n\nConversación:\n`;
+  const msgs=history.slice(-9).map(m=>({...m}));msgs[0].content=ctx+msgs[0].content;
+  try{
+    const t=await gem(msgs.map(m=>({role:m.role==="assistant"?"model":"user",parts:[{text:m.content}]})),true);
+    let r;try{r=JSON.parse(t.replace(/```json|```/g,"").trim())}catch(e){r={tarea:null,respuesta:t}}
+    if(r.tarea&&r.tarea.title){
+      const c=CATS.some(x=>x[0]===r.tarea.category)?r.tarea.category:"Personal";
+      const w=r.tarea.when&&r.tarea.when!=="null"?r.tarea.when:null;
+      tasks.unshift({id:Date.now(),title:r.tarea.title,cat:c,when:w,done:false,fired:false});save();render();
+    }
+    const say=r.respuesta||"Listo.";
+    b.textContent=say;history.push({role:"assistant",content:say});$("#stat").textContent=say;speak(say);
+  }catch(e){b.textContent="No pude responder: "+e.message;history.pop();$("#stat").textContent="No pude responder: "+e.message}
+}
+function sendChat(t){setTab("C");$("#cin").value="";return hablar(t)}
+$("#csend").onclick=()=>sendChat($("#cin").value);
+$("#cin").onkeydown=e=>{if(e.key==="Enter")sendChat($("#cin").value)};
+
+function setTab(k){
+  $("#tasks").style.display=k==="T"?"block":"none";$("#chat").style.display=k==="C"?"block":"none";
+  $("#tT").classList.toggle("on",k==="T");$("#tC").classList.toggle("on",k==="C");
+}
+$("#vz").onclick=()=>{voiceOn=!voiceOn;$("#vz").textContent=voiceOn?"🔊":"🔇";if(!voiceOn&&window.speechSynthesis)speechSynthesis.cancel()};
+$("#tT").onclick=()=>setTab("T");$("#tC").onclick=()=>setTab("C");
+$("#hav").innerHTML=AV;
+render();
+if("serviceWorker" in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("sw.js").catch(()=>{});
+</script></body></html>
