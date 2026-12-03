@@ -36,14 +36,17 @@ input{flex:1;min-width:0;font:inherit;padding:10px 12px;border-radius:12px;borde
 #chat{display:none}.msgs{display:flex;flex-direction:column;gap:8px;margin-bottom:10px;min-height:120px}
 .m{padding:9px 12px;border-radius:14px;max-width:88%;white-space:pre-wrap}
 .m.u{align-self:flex-end;background:var(--ac);color:var(--on)}.m.a{align-self:flex-start;background:var(--sf);border:1px solid var(--ln)}
+.imp{display:none;background:var(--sf);border:2px solid var(--ac);border-radius:14px;padding:12px;margin-bottom:12px}.imp label.i{display:flex;gap:8px;align-items:flex-start;padding:5px 0;border-bottom:1px solid var(--ln);font-size:14px}.imp label.i input{flex:none;width:18px;height:18px;margin-top:2px}.imp .acts{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:10px}.imp select{font:inherit;padding:6px;border-radius:10px;border:1px solid var(--ln);background:var(--bg);color:var(--tx)}
 .quick{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}.quick button{font-size:13px;padding:5px 10px;border-radius:999px}
 </style></head><body>
+<div id="vinfo" style="font-size:12px;color:var(--mu);margin-bottom:8px">Versión 2 · voz: toque 🔊 dos veces para probar</div>
 <div class="top"><div style="display:flex;gap:10px;align-items:center"><span class="av" id="hav"></span><div><h1>Gime</h1><div class="sub" id="date"></div></div></div><button id="en">🔔 Activar alarmas</button></div>
 <div id="alarm"></div>
 <div class="tabs"><button id="tT" class="on">Tareas</button><button id="tC">Conversar</button><button id="vz" title="Voz de Gime">🔊</button></div>
 
 <div id="tasks">
-  <div class="add"><input id="in" placeholder="Dime algo: «mañana a las 10 compro ingredientes»" autocomplete="off"><button id="mic" title="Hablar">🎤</button><button class="p" id="go">＋</button></div>
+  <div class="add"><input id="in" placeholder="Dime algo: «mañana a las 10 compro ingredientes»" autocomplete="off"><button id="mic" title="Hablar">🎤</button><button id="att" title="Adjuntar planilla">📎</button><input type="file" id="file" style="display:none" accept=".xlsx,.xls,.xlsm,.ods,.csv,.tsv,.txt,.pdf,image/*"><button class="p" id="go">＋</button></div>
+  <div class="imp" id="imp"></div>
   <div class="chips" id="chips"></div>
   <div id="list"></div>
   <div class="note" id="stat"></div>
@@ -93,7 +96,7 @@ async function addTask(text){
   if(!r)r=fallback(text);
   tasks.unshift({id:Date.now(),title:r.title,cat:r.category,when:r.when&&r.when!=="null"?r.when:null,done:false,fired:false});
   save();render();
-  $("#stat").textContent="Anotado ✓ ¿Necesitas algo más?";
+  $("#stat").textContent="Anotado ✓ ¿Necesita algo más, Señora?";
 }
 
 function render(){
@@ -106,7 +109,7 @@ function render(){
     const g=vis.filter(t=>t.cat===c).sort((a,b)=>(a.done-b.done)||((a.when||"9")<(b.when||"9")?-1:1));
     if(!g.length)return;
     h+=`<div class="cat"><span class="dot" style="background:${color}"></span>${esc(c)}</div>`;
-    g.forEach(t=>{h+=`<div class="task ${t.done?"done":""}"><input type="checkbox" data-d="${t.id}" ${t.done?"checked":""}><div class="t">${esc(t.title)}${t.when?`<div class="w">⏰ ${new Date(t.when).toLocaleString("es",{weekday:"short",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}</div>`:""}</div><button class="x" data-x="${t.id}">✕</button></div>`});
+    g.forEach(t=>{h+=`<div class="task ${t.done?"done":""}"><input type="checkbox" data-d="${t.id}" ${t.done?"checked":""}><div class="t">${esc(t.title)}${t.when?`<div class="w">${t.at?"📅 "+new Date(t.at).toLocaleString("es",{weekday:"short",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})+" · avisa ":""}⏰ ${new Date(t.when).toLocaleString("es",{weekday:"short",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}</div>`:""}</div><button class="x" data-x="${t.id}">✕</button></div>`});
   });
   $("#list").innerHTML=h;
 }
@@ -127,13 +130,14 @@ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 let rec=null;
 function mic(btn,onText){
   if(!SR){alert("Este navegador no soporta dictado por voz. Abre el archivo en Chrome o usa el micrófono del teclado.");return}
-  if(rec){rec.stop();return}
-  rec=new SR();rec.lang="es-ES";rec.interimResults=false;
+  if(rec){try{rec.abort()}catch(e){}rec=null;btn.classList.remove("rec");return}
+  hush();
+  const r=rec=new SR();let guard=0;rec.lang="es-US";rec.interimResults=false;
   rec.onstart=()=>btn.classList.add("rec");
   rec.onresult=e=>onText(e.results[0][0].transcript);
   rec.onerror=e=>{if(e.error==="no-speech")alert("No te escuché. Toca 🎤 y habla de nuevo.");else if(e.error!=="aborted")alert("La voz falló (error: "+e.error+"). Si abriste el archivo desde el celular, Chrome puede bloquearla: súbelo a Netlify o usa el micrófono del teclado.")};
-  rec.onend=()=>{btn.classList.remove("rec");rec=null};
-  rec.start();
+  rec.onend=()=>{clearTimeout(guard);if(rec===r||!rec){btn.classList.remove("rec");rec=null}};
+  try{rec.start();guard=setTimeout(()=>{try{r.abort()}catch(e){}if(rec===r){rec=null;btn.classList.remove("rec")}},20000)}catch(e){rec=null;btn.classList.remove("rec")}
 }
 /* IA con Gemini (clave gratuita guardada solo en este navegador) */
 const KEY_N="gime_gemini_key";let asked=false;
@@ -141,11 +145,11 @@ function getKey(ask){let k="";try{k=localStorage.getItem(KEY_N)||""}catch(e){}
   if(!k&&ask&&!asked){asked=true;k=prompt("Pega tu clave gratuita de Gemini (aistudio.google.com/apikey). Se guarda solo en este navegador.")||"";if(k)try{localStorage.setItem(KEY_N,k.trim())}catch(e){}}
   return k.trim()}
 const MODELS=["gemini-flash-lite-latest","gemini-flash-latest"];
-async function gem(contents,ask){
+async function gem(contents,ask,ms){
   const k=getKey(ask);if(!k)throw new Error("sin clave");
   let last=null;
   for(const m of MODELS){
-    const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),15000);
+    const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),ms||12000);
     try{
       const r=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+m+":generateContent",{method:"POST",signal:ac.signal,headers:{"Content-Type":"application/json","x-goog-api-key":k},body:JSON.stringify({contents})});
       if(!r.ok){let msg="";try{msg=(await r.json()).error.message}catch(e){}
@@ -176,7 +180,7 @@ $("#en").onclick=async()=>{
   $("#en").textContent="🔔 Alarmas activas";
 };
 function ring(t){
-  beep();speak("Recordatorio: "+t.title);try{if(navigator.vibrate)navigator.vibrate([300,150,300])}catch(e){}
+  beep();speak("Señora, le recuerdo: "+t.title+(t.at?", a las "+new Date(t.at).toLocaleTimeString("es",{hour:"2-digit",minute:"2-digit"}):""));try{if(navigator.vibrate)navigator.vibrate([300,150,300])}catch(e){}
   try{if("Notification" in window&&Notification.permission==="granted")new Notification("Gime: "+t.title)}catch(e){}
   const a=$("#alarm");a.style.display="block";
   a.innerHTML=`<b>⏰ ${esc(t.title)}</b><br><button data-ok="${t.id}">Listo</button><button data-sn="${t.id}">Posponer 10 min</button>`;
@@ -193,28 +197,111 @@ setInterval(()=>{
   if(t){t.fired=true;save();ring(t)}
 },10000);
 
+
+/* Adjuntar planilla de agendamiento */
+let imp=[];
+const b64=f=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result.split(",")[1]);r.onerror=no;r.readAsDataURL(f)});
+function loadXLSX(){return window.XLSX?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement("script");s.src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js";s.onload=ok;s.onerror=()=>no(new Error("no pude cargar el lector de Excel; guarde la planilla como CSV o PDF"));document.head.appendChild(s)})}
+async function fileParts(f){
+  const n=f.name.toLowerCase();
+  if(f.size>12e6)throw new Error("el archivo es muy grande (máx. 12 MB)");
+  if(/\.(xlsx|xls|xlsm|ods)$/.test(n)){await loadXLSX();const wb=XLSX.read(await f.arrayBuffer(),{cellDates:true});
+    return [{text:wb.SheetNames.map(s=>"Hoja «"+s+"»:\n"+XLSX.utils.sheet_to_csv(wb.Sheets[s])).join("\n\n").slice(0,80000)}]}
+  if(/\.(csv|tsv|txt)$/.test(n)||f.type.startsWith("text/"))return [{text:(await f.text()).slice(0,80000)}];
+  if(f.type.startsWith("image/")||/\.pdf$/.test(n)||f.type==="application/pdf")return [{inlineData:{mimeType:f.type||"application/pdf",data:await b64(f)}}];
+  throw new Error("formato no compatible (use Excel, CSV, PDF, foto o texto)");
+}
+async function leerPlanilla(f){
+  const st=$("#stat"),box=$("#imp");box.style.display="none";
+  if(!getKey(true)){st.textContent="Señora, necesito su clave de Gemini para leer la planilla.";return}
+  st.textContent="Leyendo «"+f.name+"»… puede tardar unos segundos.";
+  try{
+    const parts=await fileParts(f);
+    parts.push({text:`Hoy es ${new Date().toString()}. Esto es una planilla o planificación de agendamiento. Extrae TODAS las actividades, citas o tareas con su fecha y hora. Responde SOLO un arreglo JSON: [{"title":"título corto (incluye nombre de la persona o lugar si lo hay)","category":"una de: ${CATS.map(c=>c[0]).join(" | ")}","when":"YYYY-MM-DDTHH:MM hora local, o null si no tiene fecha"}]. Si falta el año usa el más lógico cercano a hoy. Si hay fecha sin hora usa 09:00. No inventes filas que no estén en la planilla.`});
+    const t=await gem([{role:"user",parts}],true,60000);
+    const a=t.slice(t.indexOf("["),t.lastIndexOf("]")+1);
+    let arr=JSON.parse(a);if(!Array.isArray(arr))throw new Error("no entendí la planilla");
+    const have=new Set(tasks.map(x=>x.title+"|"+(x.at||x.when||"")));let dup=0;
+    imp=arr.filter(x=>x&&x.title).map(x=>({title:String(x.title).slice(0,120),cat:CATS.some(c=>c[0]===x.category)?x.category:"Personal",at:x.when&&x.when!=="null"&&!isNaN(new Date(x.when))?x.when:null}))
+      .filter(x=>{if(have.has(x.title+"|"+(x.at||""))){dup++;return false}return true});
+    if(!imp.length){st.textContent=dup?"Esa planilla ya estaba anotada, Señora.":"No encontré actividades en esa planilla, Señora.";return}
+    const now=iso(new Date());
+    box.innerHTML=`<b>📎 Encontré ${imp.length} actividad${imp.length>1?"es":""} en «${esc(f.name)}»</b>${dup?` <span class="w">(${dup} ya estaban anotadas)</span>`:""}`
+      +imp.map((x,i)=>`<label class="i"><input type="checkbox" data-i="${i}" checked><span>${esc(x.title)}<div class="w">${esc(x.cat)} · ${x.at?(x.at<now?"⚠️ ya pasó · ":"")+new Date(x.at).toLocaleString("es",{weekday:"short",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}):"sin fecha"}</div></span></label>`).join("")
+      +`<div class="acts"><label>Avisarme: <select id="adv"><option value="0">a la hora</option><option value="10">10 min antes</option><option value="30">30 min antes</option><option value="60">1 hora antes</option><option value="1440">1 día antes</option></select></label><button class="p" id="impok">Anotar</button><button id="impno">Cancelar</button></div>`;
+    box.style.display="block";st.textContent="Revise la lista y confirme, Señora.";
+  }catch(e){st.textContent="No pude leer la planilla: "+(e instanceof SyntaxError?"la respuesta no fue clara, intente de nuevo":e.message)}
+}
+$("#att").onclick=()=>$("#file").click();
+$("#file").onchange=e=>{const f=e.target.files[0];e.target.value="";if(f)leerPlanilla(f)};
+$("#imp").onclick=e=>{
+  if(e.target.id==="impno"){$("#imp").style.display="none";imp=[];$("#stat").textContent="Cancelado.";return}
+  if(e.target.id!=="impok")return;
+  const adv=+$("#adv").value,now=iso(new Date());let n=0,past=0;
+  $("#imp").querySelectorAll("input[data-i]").forEach(c=>{
+    if(!c.checked)return;const x=imp[+c.dataset.i];
+    const w=x.at?iso(new Date(new Date(x.at).getTime()-adv*60000)):null;
+    const old=!!w&&w<now;if(old)past++;
+    tasks.unshift({id:Date.now()+n,title:x.title,cat:x.cat,when:w,at:adv&&x.at?x.at:null,done:false,fired:old});n++;
+  });
+  save();render();$("#imp").style.display="none";imp=[];
+  $("#stat").textContent=`Anotadas ${n} actividades ✓`+(past?` (${past} ya pasaron, no sonarán)`:"")+". Le aviso a la hora indicada, Señora.";
+};
+
 /* Chat */
 function bubble(cls,txt){const d=document.createElement("div");d.className="m "+cls;d.textContent=txt;let w=d;
   if(cls==="a"){w=document.createElement("div");w.className="row";const v=document.createElement("span");v.className="av s";v.innerHTML=AV;w.append(v,d)}
   $("#msgs").appendChild(w);w.scrollIntoView({block:"end"});return d}
-let voiceOn=true;
-function speak(t){
-  if(!voiceOn||!window.speechSynthesis)return;
-  try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(String(t).replace(/[*_#`]/g,""));u.lang="es-ES";
+let voiceOn=true,voiceTurn=0,player=null,voiceAbort=null,ttsPause=0;
+const TTS=["gemini-3.8-flash-lite-tts","gemini-3.8-flash-tts"],VOICE="Sulafat";
+function unlockAudio(){try{if(!audio)audio=new (window.AudioContext||window.webkitAudioContext)();if(audio.state!=="running")audio.resume().catch(()=>{})}catch(e){}}
+document.addEventListener("pointerdown",unlockAudio);document.addEventListener("keydown",unlockAudio);
+function hush(){voiceTurn++;if(voiceAbort)voiceAbort.abort();try{if(player)player.stop()}catch(e){}player=null;try{if(window.speechSynthesis)speechSynthesis.cancel()}catch(e){}}
+function deviceVoice(t){
+  if(!window.speechSynthesis)return;
+  try{const u=new SpeechSynthesisUtterance(t);u.lang="es-US";
     const vs=speechSynthesis.getVoices().filter(v=>/^es/i.test(v.lang));
-    const v=vs.find(v=>/female|mujer|paulina|helena|monica|sabina|google/i.test(v.name))||vs[0];
-    if(v){u.voice=v;u.lang=v.lang}u.pitch=1.1;speechSynthesis.speak(u)}catch(e){}
+    const score=v=>(/paulina|helena|m[oó]nica|sabina|dalia|elvira|paloma|female|mujer/i.test(v.name)?4:0)+(/natural|neural|online|google/i.test(v.name)?2:0)+(/es[-_](PY|AR|US|MX|419)/i.test(v.lang)?1:0);
+    const v=vs.sort((a,b)=>score(b)-score(a))[0];
+    if(v){u.voice=v;u.lang=v.lang}speechSynthesis.speak(u)}catch(e){}
 }
+async function speak(text){
+  hush();if(!voiceOn)return;
+  const info=m=>$("#vinfo").textContent="Versión 2 · "+m;info("preparando la voz…");
+  const turn=voiceTurn,t=String(text).replace(/[*_#`]/g,""),k=getKey(false);
+  let why=!k?"falta la clave":!audio?"toque la pantalla primero":Date.now()<=ttsPause?"cupo agotado, espere un minuto":"";
+  if(k&&audio&&Date.now()>ttsPause){
+    for(const m of TTS){
+      const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),25000);voiceAbort=ac;
+      try{
+        const r=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+m+":generateContent",{method:"POST",signal:ac.signal,headers:{"Content-Type":"application/json","x-goog-api-key":k},body:JSON.stringify({contents:[{role:"user",parts:[{text:t,speech_metadata:{style:"cálida, natural y cercana, en español latinoamericano"}}]}],generationConfig:{responseModalities:["AUDIO"],speechConfig:{voiceConfig:{voice:VOICE}}}})});
+        if(!r.ok){if(r.status===429)ttsPause=Date.now()+60000;let d="";try{d=(await r.json()).error.message}catch(e){}why="error "+r.status+" "+d.slice(0,160);continue}
+        const j=await r.json(),bin=atob(j.candidates[0].content.parts[0].inlineData.data);
+        const buf=await audio.decodeAudioData(Uint8Array.from(bin,c=>c.charCodeAt(0)).buffer);
+        if(turn!==voiceTurn)return;
+        if(audio.state!=="running"){why="el teléfono bloqueó el audio";break}
+        player=audio.createBufferSource();player.buffer=buf;player.connect(audio.destination);player.start();info("voz natural activa ("+VOICE+")");return;
+      }catch(e){if(turn!==voiceTurn)return;why=e.name==="AbortError"?"la voz tardó demasiado":e.message;if(e.name==="AbortError")break}
+      finally{clearTimeout(tm)}
+    }
+  }
+  if(turn===voiceTurn&&voiceOn){info("voz del teléfono. Motivo: "+why);deviceVoice(t)}
+}
+let busy=false;
 async function hablar(text){
   text=text.trim();if(!text)return;
-  $("#in").value="";
+  if(busy){$("#stat").textContent="Un momento, Señora, todavía estoy respondiendo.";return}
+  busy=true;try{await responder(text)}finally{busy=false}
+}
+async function responder(text){
+  hush();$("#in").value="";
   let k="";try{k=getKey(true)}catch(e){}
-  if(!k){await addTask(text);$("#stat").innerHTML='Gime necesita tu clave de Gemini para hablar y conversar. <b data-key style="text-decoration:underline;cursor:pointer">Toca aquí para ponerla</b>';return}
+  if(!k){await addTask(text);$("#stat").innerHTML='Señora, Gime necesita su clave de Gemini para hablar y conversar. <b data-key style="text-decoration:underline;cursor:pointer">Toca aquí para ponerla</b>';return}
   bubble("u",text);history.push({role:"user",content:text});
   const b=bubble("a","…");$("#stat").textContent="Gime está pensando…";
   const pend=tasks.filter(t=>!t.done).map(t=>`- [${t.cat}] ${t.title}${t.when?" (para "+t.when+")":""}`).join("\n")||"(sin tareas pendientes)";
-  const ctx=`Eres Gime, la asistente personal de Lizzie: cálida, cercana y práctica. Hablas en español, como en una charla hablada: respuestas cortas (máx. 4 frases), sin emojis, sin listas ni símbolos. Ahora es ${new Date().toString()}.\nTareas pendientes:\n${pend}\nCategorías: ${CATS.map(c=>c[0]).join(" | ")}.\nSi Lizzie te pide anotar, agendar o recordar algo, o menciona algo que tiene que hacer, crea la tarea. Si solo conversa, pide consejo u organizar su día, no crees tarea. Responde SOLO JSON: {"tarea":null o {"title":"título corto","category":"una de las categorías","when":"YYYY-MM-DDTHH:MM hora local o null"},"respuesta":"lo que le dices"}.\n\nConversación:\n`;
-  const msgs=history.slice(-9).map(m=>({...m}));msgs[0].content=ctx+msgs[0].content;
+  const ctx=`Eres Gime, la asistente personal de una señora a quien siempre tratas de usted y llamas «Señora», nunca por su nombre: cálida, cercana y práctica. Hablas en español, como en una charla hablada: respuestas cortas (máx. 4 frases), sin emojis, sin listas ni símbolos. Ahora es ${new Date().toString()}.\nTareas pendientes:\n${pend}\nCategorías: ${CATS.map(c=>c[0]).join(" | ")}.\nSi la Señora te pide anotar, agendar o recordar algo, o menciona algo que tiene que hacer, crea la tarea. Si solo conversa, pide consejo u organizar su día, no crees tarea. Responde SOLO JSON: {"tarea":null o {"title":"título corto","category":"una de las categorías","when":"YYYY-MM-DDTHH:MM hora local o null"},"respuesta":"lo que le dices"}.\n\nConversación:\n`;
+  history=history.slice(-9);const msgs=history.map(m=>({...m}));msgs[0].content=ctx+msgs[0].content;
   try{
     const t=await gem(msgs.map(m=>({role:m.role==="assistant"?"model":"user",parts:[{text:m.content}]})),true);
     let r;try{r=JSON.parse(t.replace(/```json|```/g,"").trim())}catch(e){r={tarea:null,respuesta:t}}
@@ -225,9 +312,9 @@ async function hablar(text){
     }
     const say=r.respuesta||"Listo.";
     b.textContent=say;history.push({role:"assistant",content:say});$("#stat").textContent=say;speak(say);
-  }catch(e){b.textContent="No pude responder: "+e.message;history.pop();$("#stat").textContent="No pude responder: "+e.message}
+  }catch(e){const f="No pude responder, Señora: "+e.message+". Su mensaje quedó en el cuadro para reintentar.";b.textContent=f;history.pop();$("#stat").textContent=f;$("#in").value=text;$("#cin").value=text}
 }
-function sendChat(t){setTab("C");$("#cin").value="";return hablar(t)}
+function sendChat(t){setTab("C");if(!busy)$("#cin").value="";return hablar(t)}
 $("#csend").onclick=()=>sendChat($("#cin").value);
 $("#cin").onkeydown=e=>{if(e.key==="Enter")sendChat($("#cin").value)};
 
@@ -235,7 +322,7 @@ function setTab(k){
   $("#tasks").style.display=k==="T"?"block":"none";$("#chat").style.display=k==="C"?"block":"none";
   $("#tT").classList.toggle("on",k==="T");$("#tC").classList.toggle("on",k==="C");
 }
-$("#vz").onclick=()=>{voiceOn=!voiceOn;$("#vz").textContent=voiceOn?"🔊":"🔇";if(!voiceOn&&window.speechSynthesis)speechSynthesis.cancel()};
+$("#vz").onclick=()=>{voiceOn=!voiceOn;$("#vz").textContent=voiceOn?"🔊":"🔇";if(!voiceOn)hush();else{unlockAudio();speak("Hola, Señora. Esta es mi nueva voz.")}};
 $("#tT").onclick=()=>setTab("T");$("#tC").onclick=()=>setTab("C");
 $("#hav").innerHTML=AV;
 render();
